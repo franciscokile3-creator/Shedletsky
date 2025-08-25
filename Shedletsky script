@@ -1,0 +1,92 @@
+--// Services
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local localPlayer = Players.LocalPlayer
+
+--// Anti-spam
+local Busy = false
+local Cooldown = 2
+
+--// Get highest HP killer (ignores 0–131 hp)
+local function getHighestHPKiller()
+    local highest, highestChar = 131, nil
+    for _, plr in pairs(Players:GetPlayers()) do
+        if plr ~= localPlayer and plr.Character then
+            local hum = plr.Character:FindFirstChildOfClass("Humanoid")
+            if hum and hum.Health > highest then
+                highest = hum.Health
+                highestChar = plr.Character
+            end
+        end
+    end
+    return highestChar
+end
+
+--// Slash + behind weld
+local function slashBehind(Button)
+    if Busy then return end
+    Busy = true
+
+    local targetChar = getHighestHPKiller()
+    local myChar = localPlayer.Character
+    if not (targetChar and myChar) then
+        Busy = false
+        return
+    end
+
+    local myHRP = myChar:FindFirstChild("HumanoidRootPart")
+    local targetHRP = targetChar:FindFirstChild("HumanoidRootPart")
+    if not (myHRP and targetHRP) then
+        Busy = false
+        return
+    end
+
+    -- Move behind killer for 2 seconds
+    local running = true
+    task.delay(Cooldown, function() running = false end)
+
+    task.spawn(function()
+        while running and myHRP and targetHRP do
+            myHRP.CFrame = targetHRP.CFrame * CFrame.new(0, 0, 3)
+            task.wait()
+        end
+        Busy = false
+    end)
+
+    -- Fire Slash Remote
+    local args = { "UseActorAbility", "Slash" }
+    ReplicatedStorage:WaitForChild("Modules"):WaitForChild("Network"):WaitForChild("RemoteEvent"):FireServer(unpack(args))
+
+    -- Cooldown UI effect
+    Button.Active = false
+    Button.AutoButtonColor = false
+    for i = Cooldown, 1, -1 do
+        Button.Text = "Wait ("..i..")"
+        task.wait(1)
+    end
+    Button.Text = "Behind Slash"
+    Button.Active = true
+    Button.AutoButtonColor = true
+end
+
+--// GUI Setup
+local ScreenGui = Instance.new("ScreenGui", game.CoreGui)
+local Button = Instance.new("TextButton", ScreenGui)
+
+ScreenGui.Name = "BehindSlashGUI"
+
+Button.Size = UDim2.new(0, 200, 0, 50)
+Button.Position = UDim2.new(0.4, 0, 0.8, 0)
+Button.BackgroundColor3 = Color3.fromRGB(0, 0, 0)
+Button.TextColor3 = Color3.fromRGB(0, 255, 0)
+Button.Text = "Behind Slash"
+Button.Font = Enum.Font.SourceSansBold
+Button.TextSize = 22
+Button.BackgroundTransparency = 0.3
+
+--// Action
+Button.MouseButton1Click:Connect(function()
+    if not Busy then
+        slashBehind(Button)
+    end
+end)
